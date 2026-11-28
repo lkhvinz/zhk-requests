@@ -2,8 +2,12 @@ import sqlite3
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import Literal
+import bcrypt
 app = FastAPI()
 
+class UserIn(BaseModel):
+    username: str = Field(min_length=3)
+    password: str = Field(min_length=6)
 
 class StatusIn(BaseModel):
     status: Literal["новая", "в работе", "выполнена"]
@@ -51,3 +55,18 @@ def change_status(request_id: int, data: StatusIn):
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="Заявка не найдена")
     return {"id": request_id, "status": data.status}
+
+@app.post("/register")
+def register(data: UserIn):
+    hashed = bcrypt.hashpw(data.password.encode(), bcrypt.gensalt()).decode()
+    conn = sqlite3.connect("requests.db")
+    cur = conn.cursor()
+    try:
+        cur.execute("INSERT INTO users(username, password_hash) VALUES (?,?)", (data.username, hashed))
+        conn.commit()
+        new_id = cur.lastrowid
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="логин уже занят")
+    finally:
+        conn.close()
+    return { "id": new_id, "username": data.username, "role": "resident"}
