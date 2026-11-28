@@ -1,0 +1,53 @@
+import sqlite3
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+from typing import Literal
+app = FastAPI()
+
+
+class StatusIn(BaseModel):
+    status: Literal["новая", "в работе", "выполнена"]
+
+class RequestIn(BaseModel):
+    full_name: str = Field(min_length=1)
+    apartment: str = Field(min_length=1)
+    phone: str = Field(min_length=10)
+
+
+@app.get("/")
+def home():
+    return {"message": "Сервер работает"}
+
+
+@app.post("/requests")
+def create_request(data: RequestIn):
+    conn = sqlite3.connect("requests.db")
+    cur = conn.cursor()
+    cur.execute("INSERT INTO requests (full_name, apartment, phone) VALUES (?, ?, ?)", (data.full_name, data.apartment, data.phone))
+    conn.commit()
+    new_id = cur.lastrowid
+    item = {"id": new_id, **data.model_dump()}
+    conn.close()
+    return item
+
+
+@app.get("/requests")
+def list_requests():
+    conn = sqlite3.connect("requests.db")
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM requests")
+    rows = cur.fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+@app.patch("/requests/{request_id}/status")
+def change_status(request_id: int, data: StatusIn):
+    conn = sqlite3.connect("requests.db")
+    cur = conn.cursor()
+    cur.execute("UPDATE requests SET status = ? WHERE id = ?", (data.status, request_id))
+    conn.commit()
+    conn.close()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Заявка не найдена")
+    return {"id": request_id, "status": data.status}
