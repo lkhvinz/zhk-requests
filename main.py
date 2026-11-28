@@ -1,9 +1,14 @@
 import sqlite3
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from typing import Literal
 import bcrypt
+from datetime import datetime, timedelta, timezone
+import jwt
+from config import SECRET_KEY
 app = FastAPI()
+security = HTTPBearer()
 
 class UserIn(BaseModel):
     username: str = Field(min_length=3)
@@ -89,8 +94,23 @@ def login(data:UserIn):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
     if not bcrypt.checkpw(data.password.encode(), row["password_hash"].encode()):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-    return {
-        "message": "Успешный вход",
-        "username": row["username"],
-        "role": row["role"]
-    }
+    payload = {
+        "sub": data.username,
+        "role": row["role"],
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=60),
+}
+    token = jwt.encode(payload, SECRET_KEY, algorithm="HS256")
+    return {"access_token": token, "token_type": "bearer"}
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Недействительный токен")
+
+    return {"username": payload["sub"], "role": payload["role"]}
+
+@app.get("/me")
+def read_users_me(current_user: dict = Depends(get_current_user)):
+    return current_user
