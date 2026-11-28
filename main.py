@@ -70,3 +70,27 @@ def register(data: UserIn):
     finally:
         conn.close()
     return { "id": new_id, "username": data.username, "role": "resident"}
+
+
+@app.post("/login")
+def login(data:UserIn):
+    conn = sqlite3.connect("requests.db")
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+
+    try:
+        cur.execute("SELECT username, password_hash, role FROM users WHERE username = ?",
+            (data.username,))
+        row = cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+    if row is None:
+        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+    if not bcrypt.checkpw(data.password.encode(), row["password_hash"].encode()):
+        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+    return {
+        "message": "Успешный вход",
+        "username": row["username"],
+        "role": row["role"]
+    }
