@@ -29,7 +29,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Недействительный токен")
 
-    return {"username": payload["sub"], "role": payload["role"]}
+    return {"username": payload["sub"], "role": payload["role"], "id": payload["id"]}
 
 
 @app.get("/")
@@ -98,7 +98,7 @@ def login(data:UserIn):
     cur = conn.cursor()
 
     try:
-        cur.execute("SELECT username, password_hash, role FROM users WHERE username = ?",
+        cur.execute("SELECT username, password_hash, role, id FROM users WHERE username = ?",
             (data.username,))
         row = cur.fetchone()
     finally:
@@ -112,6 +112,7 @@ def login(data:UserIn):
         "sub": data.username,
         "role": row["role"],
         "exp": datetime.now(timezone.utc) + timedelta(minutes=60),
+        "id": row["id"],
 }
     token = jwt.encode(payload, SECRET_KEY, algorithm="HS256")
     return {"access_token": token, "token_type": "bearer"}
