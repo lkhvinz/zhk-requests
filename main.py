@@ -38,13 +38,13 @@ def home():
 
 
 @app.post("/requests")
-def create_request(data: RequestIn):
+def create_request(data: RequestIn, current_user: dict = Depends(get_current_user)):
     conn = sqlite3.connect("requests.db")
     cur = conn.cursor()
-    cur.execute("INSERT INTO requests (full_name, apartment, phone) VALUES (?, ?, ?)", (data.full_name, data.apartment, data.phone))
+    cur.execute("INSERT INTO requests (full_name, apartment, phone, user_id) VALUES (?, ?, ?, ?)", (data.full_name, data.apartment, data.phone, current_user["id"]))
     conn.commit()
     new_id = cur.lastrowid
-    item = {"id": new_id, **data.model_dump()}
+    item = {"id": new_id, **data.model_dump(), "user_id": current_user["id"]}
     conn.close()
     return item
 
