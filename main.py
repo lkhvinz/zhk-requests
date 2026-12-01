@@ -22,6 +22,15 @@ class RequestIn(BaseModel):
     apartment: str = Field(min_length=1)
     phone: str = Field(min_length=10)
 
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Недействительный токен")
+
+    return {"username": payload["sub"], "role": payload["role"]}
+
 
 @app.get("/")
 def home():
@@ -51,7 +60,12 @@ def list_requests():
     return [dict(row) for row in rows]
 
 @app.patch("/requests/{request_id}/status")
-def change_status(request_id: int, data: StatusIn):
+def change_status(request_id: int, data: StatusIn, current_user: dict = Depends(get_current_user)):
+
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+
+    
     conn = sqlite3.connect("requests.db")
     cur = conn.cursor()
     cur.execute("UPDATE requests SET status = ? WHERE id = ?", (data.status, request_id))
@@ -102,14 +116,7 @@ def login(data:UserIn):
     token = jwt.encode(payload, SECRET_KEY, algorithm="HS256")
     return {"access_token": token, "token_type": "bearer"}
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    token = credentials.credentials
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Недействительный токен")
 
-    return {"username": payload["sub"], "role": payload["role"]}
 
 @app.get("/me")
 def read_users_me(current_user: dict = Depends(get_current_user)):
