@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS requests (
     apartment TEXT NOT NULL,
     phone TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    status TEXT DEFAULT 'новая'
+    status TEXT DEFAULT 'новая',
+    user_id INTEGER
 )
 """)
 
