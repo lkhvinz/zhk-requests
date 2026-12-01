@@ -50,11 +50,14 @@ def create_request(data: RequestIn, current_user: dict = Depends(get_current_use
 
 
 @app.get("/requests")
-def list_requests():
+def list_requests(current_user: dict = Depends(get_current_user)):
     conn = sqlite3.connect("requests.db")
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
-    cur.execute("SELECT * FROM requests")
+    if current_user["role"] == "admin":
+        cur.execute("SELECT * FROM requests")
+    else:
+        cur.execute("SELECT * FROM requests WHERE user_id = ?", (current_user["id"],))
     rows = cur.fetchall()
     conn.close()
     return [dict(row) for row in rows]
