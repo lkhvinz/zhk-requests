@@ -7,7 +7,9 @@ import bcrypt
 from datetime import datetime, timedelta, timezone
 import jwt
 from config import SECRET_KEY
+from fastapi.staticfiles import StaticFiles
 app = FastAPI()
+app.mount("/static", StaticFiles(directory="static"), name="static")
 security = HTTPBearer()
 
 class UserIn(BaseModel):
